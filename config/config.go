@@ -54,7 +54,7 @@ type UserFilterConfig struct {
 }
 
 // TenantCompatConfig declares the active-tenant ("compat") filter for
-// a tenant-capable content table. It mirrors LobeHub's buildTenantWhere
+// a tenant-capable content table. It mirrors the original buildTenantWhere
 // exactly, replacing the plain user_id filter on that table:
 //   - active tenant present ( TenantIDActiveKey non-empty, from the
 //     X-Tenant-Id header set by the frontend after Oathkeeper authz):

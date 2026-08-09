@@ -225,12 +225,22 @@ func ActiveWorkspaceSetHandler(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusBadRequest, "bad json: "+err.Error())
 		return
 	}
+	ctx := r.Context()
+
+	// Empty/null workspaceId clears the active workspace (e.g. after leaving
+	// or deleting one). Nothing to membership-check in that case.
 	if in.WorkspaceID == "" {
-		writeJSONError(w, http.StatusBadRequest, "workspaceId required")
+		if err := setKratosMetadata(ctx, userID, map[string]any{
+			"active_workspace_id": nil,
+		}); err != nil {
+			slog.Error("active-workspace: clear metadata", "user", userID, "err", err)
+			writeJSONError(w, http.StatusBadGateway, "failed to update identity")
+			return
+		}
+		slog.Info("active workspace cleared", "user", userID)
+		writeJSON(w, http.StatusOK, map[string]any{"workspaceId": nil})
 		return
 	}
-
-	ctx := r.Context()
 
 	if !userIsMember(ctx, kawaiDB(), in.WorkspaceID, userID) {
 		writeJSONError(w, http.StatusForbidden, "not a member of this workspace")
@@ -272,6 +282,10 @@ func ActiveWorkspaceGetHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	wsID, _ := meta["active_workspace_id"].(string)
+	if wsID == "" {
+		writeJSON(w, http.StatusOK, map[string]any{"workspaceId": nil})
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"workspaceId": wsID,
 	})

@@ -40,12 +40,14 @@ func validRole(r string) bool {
 type userCtx struct {
 	ID    string
 	Email string
+	Name  string
 }
 
 func userFromReq(r *http.Request) userCtx {
 	return userCtx{
 		ID:    r.Header.Get("X-User-Id"),
 		Email: r.Header.Get("X-User-Email"),
+		Name:  r.Header.Get("X-User-Name"),
 	}
 }
 
@@ -65,6 +67,7 @@ type memberRow struct {
 	TenantID     string `json:"tenantId"`
 	UserID       string `json:"userId"`
 	Email        string `json:"email"`
+	Name         string `json:"name,omitempty"`
 	Role         string `json:"role"`
 	CreatedAt    string `json:"createdAt,omitempty"`
 }
@@ -185,9 +188,9 @@ func TenantsCreateHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := tx.Exec(ctx,
-		`INSERT INTO tenant_members (tenant_id, user_id, email, role, created_at)
-		 VALUES ($1, $2, $3, $4, $5)`,
-		id, u.ID, strings.ToLower(u.Email), roleOwner, now); err != nil {
+		`INSERT INTO tenant_members (tenant_id, user_id, email, name, role, created_at)
+		 VALUES ($1, $2, $3, $4, $5, $6)`,
+		id, u.ID, strings.ToLower(u.Email), u.Name, roleOwner, now); err != nil {
 		slog.Error("tenants create: insert member", "err", err)
 		writeJSONError(w, http.StatusBadGateway, "could not create workspace")
 		return
@@ -325,7 +328,7 @@ func TenantMembersHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows, err := db.Query(r.Context(),
-		`SELECT tenant_id, user_id, email, role, created_at
+		`SELECT tenant_id, user_id, email, name, role, created_at
 		 FROM tenant_members WHERE tenant_id = $1 ORDER BY created_at ASC`, id)
 	if err != nil {
 		slog.Error("members list: query", "err", err)
@@ -338,7 +341,7 @@ func TenantMembersHandler(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var m memberRow
 		var createdAt *time.Time
-		if err := rows.Scan(&m.TenantID, &m.UserID, &m.Email, &m.Role, &createdAt); err != nil {
+		if err := rows.Scan(&m.TenantID, &m.UserID, &m.Email, &m.Name, &m.Role, &createdAt); err != nil {
 			slog.Error("members list: scan", "err", err)
 			writeJSONError(w, http.StatusBadGateway, "scan failed")
 			return
@@ -361,7 +364,7 @@ func MemberUpdateRoleHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	vars := mux.Vars(r)
-	id := vars["id"]
+	id := r.Header.Get("X-Tenant-Id")
 	membershipID := vars["membershipId"]
 	targetUserID := membershipUserID(membershipID, id)
 	if targetUserID == "" {
@@ -416,7 +419,7 @@ func MemberRemoveHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	vars := mux.Vars(r)
-	id := vars["id"]
+	id := r.Header.Get("X-Tenant-Id")
 	membershipID := vars["membershipId"]
 	targetUserID := membershipUserID(membershipID, id)
 	if targetUserID == "" {
@@ -559,10 +562,10 @@ func TenantInviteAcceptHandler(w http.ResponseWriter, r *http.Request) {
 
 	now := time.Now().UTC()
 	if _, err := tx.Exec(ctx,
-		`INSERT INTO tenant_members (tenant_id, user_id, email, role, created_at)
-		 VALUES ($1, $2, $3, $4, $5)
+		`INSERT INTO tenant_members (tenant_id, user_id, email, name, role, created_at)
+		 VALUES ($1, $2, $3, $4, $5, $6)
 		 ON CONFLICT (tenant_id, user_id) DO UPDATE SET role = EXCLUDED.role`,
-		inv.TenantID, u.ID, strings.ToLower(u.Email), inv.Role, now); err != nil {
+		inv.TenantID, u.ID, strings.ToLower(u.Email), u.Name, inv.Role, now); err != nil {
 		slog.Error("invite accept: insert member", "err", err)
 		writeJSONError(w, http.StatusBadGateway, "could not accept invite")
 		return
