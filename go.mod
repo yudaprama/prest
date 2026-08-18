@@ -21,7 +21,7 @@ require (
 	github.com/scrypster/muninndb/sdk/go/muninn v0.0.0-20260731213421-e24b5dcfd3c4
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/viper v1.21.0
-	github.com/stretchr/testify v1.11.1
+	github.com/stretchr/testify v1.12.0
 	github.com/tidwall/buntdb v1.3.2
 	github.com/urfave/negroni/v3 v3.1.1
 )
